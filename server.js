@@ -1,6 +1,6 @@
-// Hesi Rush – Online-Server (Protokoll 2)
-// Liefert das Spiel aus, reicht Positionen und Ereignisse aller Spieler live weiter (WebSocket),
-// führt eine einfache Bestenliste und bewahrt Spielstände auf (im Speicher + data.json).
+// Hesi Rush – Online-Server (Protokoll 3)
+// Liefert das Spiel aus, reicht Positionen, Verkehr, Ereignisse und Rennanfragen aller Spieler live weiter (WebSocket),
+// merkt sich Uhrzeit und Wetter für alle, führt eine einfache Bestenliste und bewahrt Spielstände auf (im Speicher + data.json).
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -8,7 +8,7 @@ const zlib = require('zlib');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
-const PROTO = 2;
+const PROTO = 3;
 const PORT = process.env.PORT || 3000;
 const DIR = __dirname;
 // Wer bei Render eine dauerhafte Festplatte gebucht hat, trägt hier deren Pfad ein (Umgebungsvariable DATA_DIR)
@@ -137,18 +137,24 @@ const server = http.createServer(async (req, res) => {
 });
 
 // ---------- Live: Positionen und Ereignisse weiterreichen ----------
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 8192 });
 const last = new Map();
 const num = v => (Number.isFinite(+v) ? +v : 0);
 const NUMS = ['x', 'y', 'z', 'h', 'px', 'pz', 'sp', 'l', 'wl', 'tu', 'vx', 'vz', 'yr', 'ts'];
-const EV = /^(hit|emp|haken|los|welle|schild|rauch|oel|klau|klauok|block)$/;
-const EVN = ['x', 'y', 'z', 'h', 'nx', 'nz', 'j', 'lv'];
+// r…: Rennen (Frage, Ja, Nein, Start, Ziel, ausgestiegen)
+const EV = /^(hit|emp|haken|los|welle|schild|rauch|oel|klau|klauok|block|rfrag|rja|rnein|rlos|rziel|raus)$/;
+const EVN = ['x', 'y', 'z', 'h', 'nx', 'nz', 'j', 'lv', 'rid', 'art', 'ort', 'rn', 't0', 'zeit', 'gr'];
+const ID = /^[a-f0-9]{10}$/;
+// Gemeinsame Welt: Uhrzeit und Wetter. Gespeichert wird nur die letzte Einstellung, weiterrechnen kann jeder selbst.
+const WETTER = ['auto', 'klar', 'regen', 'sturm', 'gewitter', 'nebel'];
+let welt = null;
+const SICHT = 3500; // Meter: weiter weg interessiert der Verkehr eines Fahrers niemanden
 const sendAll = (from, out) => { for (const c of wss.clients) if (c !== from && c.readyState === 1) c.send(out); };
 wss.on('connection', ws => {
   if (wss.clients.size > MAX_PLAYERS) { ws.close(1013, 'voll'); return; }
   const id = crypto.randomBytes(5).toString('hex');
-  ws.alive = true; ws.bucket = 60; ws.ev = 14;
-  ws.send(JSON.stringify({ t: 'welcome', v: PROTO, id, now: Date.now(), peers: [...last.values()] }));
+  ws.hid = id; ws.alive = true; ws.bucket = 90; ws.ev = 14;
+  ws.send(JSON.stringify({ t: 'welcome', v: PROTO, id, now: Date.now(), w: welt, peers: [...last.values()] }));
   // Fehler einer Verbindung (z. B. zu große Nachricht) beenden nur diese Verbindung, nicht den Server
   ws.on('error', () => { try { ws.terminate(); } catch (e) { /* schon zu */ } });
   ws.on('pong', () => { ws.alive = true; });
@@ -160,17 +166,41 @@ wss.on('connection', ws => {
     if (m.t === 'p') { ws.send(JSON.stringify({ t: 'q', c: num(m.c), s: Date.now() })); return; }
     // Zustand: Position, Fahrzeug, Name
     if (m.t === 's') {
-      const s = { t: 's', id, n: String(m.n || '').slice(0, 16), v: String(m.v || '').slice(0, 16), c: num(m.c) | 0, a: num(m.a) | 0, w: String(m.w || '').slice(0, 20), r: m.r ? 1 : 0, p: m.p ? 1 : 0, k: m.k ? 1 : 0, g: m.g ? 1 : 0, q: m.q ? 1 : 0 };
+      const s = { t: 's', id, n: String(m.n || '').slice(0, 16), v: String(m.v || '').slice(0, 16), c: num(m.c) | 0, a: num(m.a) | 0, w: String(m.w || '').slice(0, 20), r: m.r ? 1 : 0, p: m.p ? 1 : 0, k: m.k ? 1 : 0, g: m.g ? 1 : 0, q: m.q ? 1 : 0, pv: num(m.pv) | 0, tv: m.tv ? 1 : 0, ga: m.ga ? 1 : 0, fb: num(m.fb) };
       for (const k of NUMS) s[k] = num(m[k]);
+      // Streifenwagen, die gerade hinter diesem Fahrer her sind
+      if (Array.isArray(m.cp)) s.cp = m.cp.slice(0, 4).map(a => (Array.isArray(a) ? a.slice(0, 5).map(num) : [0, 0, 0, 0, 0]));
       last.set(id, s);
       sendAll(ws, JSON.stringify(s));
       return;
     }
-    // Ereignis: Rempler oder Fähigkeit
+    // Verkehr: Autos, die dieser Fahrer gerade rechnet (c), und solche, die verschwunden sind (w). Nur an Fahrer in der Nähe
+    if (m.t === 'v') {
+      const c = Array.isArray(m.c) ? m.c.slice(0, 48).filter(a => Array.isArray(a) && a.length >= 11).map(a => a.slice(0, 15).map(num)) : [];
+      const w = Array.isArray(m.w) ? m.w.slice(0, 60).map(num) : [];
+      const me = last.get(id);
+      if (!me || (!c.length && !w.length)) return;
+      const out = JSON.stringify({ t: 'v', id, ts: num(m.ts), c, w });
+      for (const o of wss.clients) {
+        const q = o !== ws && o.readyState === 1 ? last.get(o.hid) : null;
+        if (q && q.p && Math.abs(q.x - me.x) < SICHT && Math.abs(q.z - me.z) < SICHT) o.send(out);
+      }
+      return;
+    }
+    // Uhrzeit oder Wetter umgestellt: gilt für alle, auch für den Absender
+    if (m.t === 'w') {
+      if (ws.ev <= 0) return; ws.ev--;
+      const now = Date.now(), neu = !welt || !!m.nw;
+      welt = { t: 'w', id, h: ((num(m.h) % 24) + 24) % 24, ts: now, lauf: m.lauf ? 1 : 0, wx: WETTER.includes(m.wx) ? m.wx : 'auto', pv: neu ? (WETTER.includes(m.pv) ? m.pv : 'klar') : welt.pv, wts: neu ? now : welt.wts };
+      sendAll(null, JSON.stringify(welt));
+      return;
+    }
+    // Ereignis: Rempler, Fähigkeit oder Rennen
     if (m.t === 'e' && EV.test(m.k)) {
       if (ws.ev <= 0) return; ws.ev--;
       const e = { t: 'e', id, k: m.k };
-      if (/^[a-f0-9]{10}$/.test(m.to)) e.to = m.to;
+      if (ID.test(m.to)) e.to = m.to;
+      if (Array.isArray(m.wer)) e.wer = m.wer.filter(x => ID.test(x)).slice(0, 12);
       for (const k of EVN) if (m[k] !== undefined) e[k] = num(m[k]);
       sendAll(ws, JSON.stringify(e));
     }
@@ -180,9 +210,9 @@ wss.on('connection', ws => {
     sendAll(null, JSON.stringify({ t: 'bye', id }));
   });
 });
-// tote Verbindungen aufräumen, Nachrichten begrenzen (30/s, kurz bis 60; Ereignisse 7/s, kurz bis 14)
+// tote Verbindungen aufräumen, Nachrichten begrenzen (45/s, kurz bis 90; Ereignisse 7/s, kurz bis 14)
 setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 20000);
-setInterval(() => { for (const ws of wss.clients) { ws.bucket = Math.min(60, ws.bucket + 30); ws.ev = Math.min(14, ws.ev + 7); } }, 1000);
+setInterval(() => { for (const ws of wss.clients) { ws.bucket = Math.min(90, ws.bucket + 45); ws.ev = Math.min(14, ws.ev + 7); } }, 1000);
 
 wss.on('error', e => console.error('WebSocket:', e.message));
 server.on('clientError', (e, sock) => { if (sock.writable) sock.end('HTTP/1.1 400 Bad Request\r\n\r\n'); });
