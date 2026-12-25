@@ -1,6 +1,6 @@
-// Hesi Rush – Online-Server
-// Liefert das Spiel aus, reicht die Positionen aller Spieler live weiter (WebSocket)
-// und hält eine einfache Bestenliste im Speicher (+ data.json).
+// Hesi Rush – Online-Server (Protokoll 2)
+// Liefert das Spiel aus, reicht Positionen und Ereignisse aller Spieler live weiter (WebSocket),
+// führt eine einfache Bestenliste und bewahrt Spielstände auf (im Speicher + data.json).
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -8,22 +8,28 @@ const zlib = require('zlib');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
+const PROTO = 2;
 const PORT = process.env.PORT || 3000;
 const DIR = __dirname;
-const DATA = path.join(DIR, 'data.json');
+// Wer bei Render eine dauerhafte Festplatte gebucht hat, trägt hier deren Pfad ein (Umgebungsvariable DATA_DIR)
+const DATA = path.join(process.env.DATA_DIR || DIR, 'data.json');
 
 // Nur diese Dateien werden ausgeliefert
-const FILES = { '/': 'index.html', '/index.html': 'index.html', '/map.json': 'map.json', '/keil.json': 'keil.json' };
+const FILES = { '/': 'index.html', '/index.html': 'index.html', '/keil.json': 'keil.json' };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.js': 'text/javascript' };
 const EXTRA = process.env.EXTRA_STATIC || ''; // nur zum lokalen Testen
 const COLL = /^(scores|bz|rtk[0-3]|tg[0-5]|tr[0-5])$/;
+const MAX_SAVES = 2000, MAX_PLAYERS = 48;
 
-// ---------- Bestenliste ----------
-let DB = { docs: {}, keys: {} };
+// ---------- Daten ----------
+let DB = { docs: {}, keys: {}, saves: {} };
 try { DB = JSON.parse(fs.readFileSync(DATA, 'utf8')); } catch (e) { /* frisch */ }
-DB.docs = DB.docs || {}; DB.keys = DB.keys || {};
+DB.docs = DB.docs || {}; DB.keys = DB.keys || {}; DB.saves = DB.saves || {};
 let dirty = false;
-setInterval(() => { if (!dirty) return; dirty = false; fs.writeFile(DATA, JSON.stringify(DB), () => {}); }, 5000);
+const flush = () => { if (!dirty) return; dirty = false; fs.writeFile(DATA, JSON.stringify(DB), () => {}); };
+setInterval(flush, 5000);
+// Beim Neustart durch den Anbieter das Letzte noch schnell wegschreiben
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { try { fs.writeFileSync(DATA, JSON.stringify(DB)); } catch (e) { /* egal */ } process.exit(0); });
 
 const cache = {};
 function file(f) {
@@ -42,6 +48,17 @@ function json(res, code, obj) {
   res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' });
   res.end(JSON.stringify(obj));
 }
+// Zugriffe je Adresse begrenzen, damit niemand Codes durchprobiert
+const hits = new Map();
+setInterval(() => hits.clear(), 60000);
+function tooMany(req, max) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  const n = (hits.get(ip) || 0) + 1; hits.set(ip, n); return n > max;
+}
+const saveKey = code => {
+  const c = String(code || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+  return /^HESI[0-9A-HJKMNP-TV-Z]{12}$/.test(c) ? crypto.createHash('sha256').update('hesi-rush:' + c).digest('hex') : null;
+};
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
@@ -61,7 +78,7 @@ const server = http.createServer(async (req, res) => {
       });
       return res.end(req.method === 'HEAD' ? undefined : (gz ? c.gz : c.raw));
     }
-    if (p === '/healthz') return json(res, 200, { ok: true, spieler: wss.clients.size });
+    if (p === '/healthz') return json(res, 200, { ok: true, v: PROTO, spieler: wss.clients.size });
 
     // Bestenliste lesen: /api/top?c=sammlung&f=feld&d=asc|desc&n=anzahl
     if (p === '/api/top' && req.method === 'GET') {
@@ -93,39 +110,82 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { ok: true });
       }
     }
+
+    // Spielstand zum Code lesen/schreiben: /api/save mit Kopfzeile x-code
+    // Gespeichert wird nur der Fingerabdruck des Codes, nie der Code selbst
+    if (p === '/api/save') {
+      if (tooMany(req, 60)) return json(res, 429, { e: 'zu oft' });
+      const k = saveKey(req.headers['x-code']);
+      if (!k) return json(res, 400, { e: 'code' });
+      if (req.method === 'GET') { const d = DB.saves[k]; return d ? json(res, 200, d) : json(res, 404, { e: 'leer' }); }
+      if (req.method === 'PUT' || req.method === 'POST') {
+        const o = JSON.parse(await readBody(req, 420000));
+        if (!o || typeof o !== 'object' || !o.d || typeof o.d !== 'object' || Array.isArray(o.d)) return json(res, 400, { e: 'inhalt' });
+        const d = {};
+        for (const [n, v] of Object.entries(o.d)) if (/^[a-z0-9]{1,12}$/.test(n) && typeof v === 'string') d[n] = v;
+        DB.saves[k] = { at: Math.min(Date.now() + 6e4, Math.max(0, +o.at || 0)), d };
+        const all = Object.keys(DB.saves);
+        if (all.length > MAX_SAVES) all.sort((a, b) => DB.saves[a].at - DB.saves[b].at).slice(0, all.length - MAX_SAVES).forEach(x => delete DB.saves[x]);
+        dirty = true;
+        return json(res, 200, { ok: true });
+      }
+    }
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); res.end('Nicht gefunden');
   } catch (e) {
     json(res, 400, { e: 'fehler' });
   }
 });
 
-// ---------- Live: Positionen weiterreichen ----------
+// ---------- Live: Positionen und Ereignisse weiterreichen ----------
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
 const last = new Map();
 const num = v => (Number.isFinite(+v) ? +v : 0);
+const NUMS = ['x', 'y', 'z', 'h', 'px', 'pz', 'sp', 'l', 'wl', 'tu', 'vx', 'vz', 'yr', 'ts'];
+const EV = /^(hit|emp|haken|los|welle|schild|rauch|oel|klau|klauok|block)$/;
+const EVN = ['x', 'y', 'z', 'h', 'nx', 'nz', 'j', 'lv'];
+const sendAll = (from, out) => { for (const c of wss.clients) if (c !== from && c.readyState === 1) c.send(out); };
 wss.on('connection', ws => {
+  if (wss.clients.size > MAX_PLAYERS) { ws.close(1013, 'voll'); return; }
   const id = crypto.randomBytes(5).toString('hex');
-  ws.alive = true; ws.bucket = 40;
-  ws.send(JSON.stringify({ t: 'welcome', id, peers: [...last.values()] }));
+  ws.alive = true; ws.bucket = 60; ws.ev = 14;
+  ws.send(JSON.stringify({ t: 'welcome', v: PROTO, id, now: Date.now(), peers: [...last.values()] }));
+  // Fehler einer Verbindung (z. B. zu große Nachricht) beenden nur diese Verbindung, nicht den Server
+  ws.on('error', () => { try { ws.terminate(); } catch (e) { /* schon zu */ } });
   ws.on('pong', () => { ws.alive = true; });
   ws.on('message', buf => {
     if (ws.bucket <= 0) return; ws.bucket--;
     let m; try { m = JSON.parse(buf.toString()); } catch (e) { return; }
-    if (!m || m.t !== 's') return;
-    const s = { t: 's', id, n: String(m.n || '').slice(0, 16), v: String(m.v || '').slice(0, 16), c: num(m.c) | 0, a: num(m.a) | 0, w: String(m.w || '').slice(0, 20), r: m.r ? 1 : 0, p: m.p ? 1 : 0 };
-    for (const k of ['x', 'y', 'z', 'h', 'px', 'pz', 'sp', 'l', 'wl']) s[k] = num(m[k]);
-    last.set(id, s);
-    const out = JSON.stringify(s);
-    for (const c of wss.clients) if (c !== ws && c.readyState === 1) c.send(out);
+    if (!m) return;
+    // Uhrenabgleich: damit alle dieselbe Zeit meinen
+    if (m.t === 'p') { ws.send(JSON.stringify({ t: 'q', c: num(m.c), s: Date.now() })); return; }
+    // Zustand: Position, Fahrzeug, Name
+    if (m.t === 's') {
+      const s = { t: 's', id, n: String(m.n || '').slice(0, 16), v: String(m.v || '').slice(0, 16), c: num(m.c) | 0, a: num(m.a) | 0, w: String(m.w || '').slice(0, 20), r: m.r ? 1 : 0, p: m.p ? 1 : 0, k: m.k ? 1 : 0, g: m.g ? 1 : 0, q: m.q ? 1 : 0 };
+      for (const k of NUMS) s[k] = num(m[k]);
+      last.set(id, s);
+      sendAll(ws, JSON.stringify(s));
+      return;
+    }
+    // Ereignis: Rempler oder Fähigkeit
+    if (m.t === 'e' && EV.test(m.k)) {
+      if (ws.ev <= 0) return; ws.ev--;
+      const e = { t: 'e', id, k: m.k };
+      if (/^[a-f0-9]{10}$/.test(m.to)) e.to = m.to;
+      for (const k of EVN) if (m[k] !== undefined) e[k] = num(m[k]);
+      sendAll(ws, JSON.stringify(e));
+    }
   });
   ws.on('close', () => {
     last.delete(id);
-    const out = JSON.stringify({ t: 'bye', id });
-    for (const c of wss.clients) if (c.readyState === 1) c.send(out);
+    sendAll(null, JSON.stringify({ t: 'bye', id }));
   });
 });
-// tote Verbindungen aufräumen, Nachrichten begrenzen (20/s, kurz bis 40)
+// tote Verbindungen aufräumen, Nachrichten begrenzen (30/s, kurz bis 60; Ereignisse 7/s, kurz bis 14)
 setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 20000);
-setInterval(() => { for (const ws of wss.clients) ws.bucket = Math.min(40, ws.bucket + 20); }, 1000);
+setInterval(() => { for (const ws of wss.clients) { ws.bucket = Math.min(60, ws.bucket + 30); ws.ev = Math.min(14, ws.ev + 7); } }, 1000);
+
+wss.on('error', e => console.error('WebSocket:', e.message));
+server.on('clientError', (e, sock) => { if (sock.writable) sock.end('HTTP/1.1 400 Bad Request\r\n\r\n'); });
+process.on('uncaughtException', e => console.error('Unerwartet:', e && e.stack));
 
 server.listen(PORT, () => console.log('Hesi Rush läuft auf Port ' + PORT));
