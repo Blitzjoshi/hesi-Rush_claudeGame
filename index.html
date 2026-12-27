@@ -409,7 +409,7 @@ const VLIST=[
   {id:'floh',kind:'car',kart:1,name:'Floh 270',cls:'Autos · Gokarts',price:0,col:0xf0b400,ac:0x15181c,desc:'Das klassische Leihkart mit Viertakter. Langsam auf der Geraden, dafür geht fast jede Kurve voll. Perfekt für die Kartbahn.',vmax:27,acc:7.2,lat:45,grip:24,fire:2,rpmMax:6500,gears:1,w:1.36,l:1.95},
   {id:'hornisse',kind:'car',kart:1,name:'Hornisse 125',cls:'Autos · Gokarts',price:6000,col:0x17a6c8,ac:0xf2f2f2,desc:'Rennkart mit Zweitakter und einem einzigen Gang. Kreischt bis 15.500 und lenkt, sobald du nur daran denkst.',vmax:40,acc:10.4,lat:51,grip:26,fire:2,rpmMax:15500,gears:1,w:1.36,l:1.95},
   {id:'taifun',kind:'car',kart:1,name:'Taifun KZ',cls:'Autos · Gokarts',price:18000,col:0xc0101a,ac:0xf2f2f2,desc:'Schaltkart mit sechs Gängen. Von null auf hundert so schnell wie ein Supersportwagen, nur zwei Handbreit über dem Boden.',vmax:53,acc:13.4,lat:55,grip:27.5,fire:2.5,rpmMax:14500,gears:6,w:1.38,l:1.98},
-  {id:'libelle',kind:'car',kart:1,ev:1,name:'Libelle E',cls:'Autos · Gokarts',price:12000,col:0x14b86a,ac:0xe6efea,desc:'Elektrokart mit einem Akku auf jeder Seite. Kein Schalten, kein Lärm, dafür voller Schub ab dem ersten Zentimeter.',vmax:47,acc:14.6,lat:53,grip:27,fire:2,rpmMax:16000,gears:1,w:1.38,l:1.98},
+  {id:'libelle',kind:'car',kart:1,ev:1,fest:1,name:'Libelle E',cls:'Autos · Gokarts',price:12000,col:0x14b86a,ac:0xe6efea,desc:'Elektrokart mit zwei schweren Akkus dicht über dem Boden. Hebt über keiner Kuppe ab, also Vollgas stehen lassen. Voller Schub ab dem ersten Zentimeter.',vmax:47,acc:14.6,lat:53,grip:27,fire:2,rpmMax:16000,gears:1,w:1.38,l:1.98},
   {id:'irrwisch',kind:'car',kart:1,trak:1,name:'Irrwisch V8',cls:'Autos · Gokarts',price:25000,col:0x6a1fd0,ac:0xffb000,desc:'Ein kompletter V8 mit Kompressor, geschraubt hinter einen Kartsitz. Viel zu viel Leistung und trotzdem immer 100 % Traktion, auch bei Regen und auf Schnee. Bestzeiten zählen damit nicht.',vmax:112,acc:33,lat:75,grip:46,fire:3,rpmMax:8600,gears:4,leer:1100,w:1.62,l:2.5},
   {id:'stiletto',kind:'bike',name:'Stiletto 1000',cls:'Motorräder · Normal',price:0,col:0xe8e8e8,ac:0x1e4fd8,desc:'Ausgewogenes Superbike. Schmal genug fürs Lane-Splitting.',vmax:84,acc:13,lat:40,grip:21,fire:2,rpmMax:14500,gears:6},
   {id:'tora',kind:'bike',name:'Tora 650',cls:'Motorräder · Normal',price:7000,col:0x1a1a1a,ac:0x00b0d8,desc:'Leichter Zweizylinder-Sportler. Handlich, sparsam, ideal zum Lernen.',vmax:64,acc:11,lat:42,grip:21.5,fire:2,rpmMax:11000,gears:6},
@@ -4065,20 +4065,20 @@ const SUS={x:0,vx:0,y:0,vy:0,z:0,vz:0,pv:0,a:0};
 function susReset(){tbReset();SUS.x=SUS.vx=SUS.y=SUS.vy=SUS.z=SUS.vz=SUS.a=0;airReset();loseReset();SUS.pv=P.vF;P.burn=P.bv=0;}
 function susUpd(dt){if(dt<=0)return;const raw=clamp((P.vF-SUS.pv)/dt,-34,22);SUS.pv=P.vF;SUS.a+=(raw-SUS.a)*(1-Math.exp(-14*dt));
   // Auf Rallye-Prüfungen kommt die Lage des Aufbaus aus den Kräften an den Rädern und den Bodenwellen
-  const D=CARDEF[veh],ra=RAL(),rk=V.rally?.062:.050,hart=D&&D.fx?.34:D&&D.renn?.55:1,w=V.kind==='bike'?9:ra?8:hart<1?10.5:D&&(D.sport||D.kit)?8.2:6.8,a=SUS.a,tx=(HEL.fest>0?.05+.018*Math.sin(tClock*11):0)+((ra?clamp(LOS.lx*.0040,-.056,.044)+LOS.nx:clamp(a<0?a*.0018:a*.0031,-.054,.040))-.010*P.burn)*hart,tz=(AIR.on?0:ra?clamp(LOS.ly*.0044,-rk,rk)+LOS.nz:clamp(-P.yawRate*P.vF*.0022,-.045,.045))*hart,ty=AIR.on?.045:clamp(-AIR.a*(ra?.0020:.0016),-.040,.030)+LOS.ny;
+  const D=CARDEF[veh],ra=RAL(),rk=V.rally?.062:.050,hart=D&&D.fx?.34:D&&D.renn?.55:1,w=V.kind==='bike'?9:ra?8:hart<1?10.5:D&&(D.sport||D.kit)?8.2:6.8,a=SUS.a,tx=(HEL.fest>0?.05+.018*Math.sin(tClock*11):0)+((ra?clamp(LOS.lx*.0040,-.056,.044)+LOS.nx:clamp(a<0?a*.0018:a*.0031,-.054,.040))-.010*P.burn)*hart,tz=(AIR.on?0:ra?clamp(LOS.ly*.0044,-rk,rk)+LOS.nz:clamp(-P.yawRate*P.vF*.0022,-.045,.045))*hart,ty=AIR.on?.045:clamp(-AIR.a*(ra?.0020:.0016),-.040,.030)*(V.fest?.35:1)+LOS.ny;
   for(let n=Math.ceil(dt/.012),h=dt/n;n>0;n--){SUS.vx+=((tx-SUS.x)*w*w-2*.62*w*SUS.vx)*h;SUS.x+=SUS.vx*h;SUS.vz+=((tz-SUS.z)*w*w*1.3-2*.7*w*1.14*SUS.vz)*h;SUS.z+=SUS.vz*h;SUS.vy+=((ty-SUS.y)*w*w*1.5-2*.40*w*1.22*SUS.vy)*h;SUS.y+=SUS.vy*h;}
   if(SUS.y<-.080){SUS.y=-.080;if(SUS.vy<0)SUS.vy*=-.15;}else if(SUS.y>.065)SUS.y=.065;}
 // ---------- Kuppen: abheben, fliegen, landen ----------
-// Abtrieb: 0 keiner (wird bei Tempo sogar leicht) … 1 klebt auf der Straße
+// Abtrieb: 0 keiner (wird bei Tempo sogar leicht) … 1 klebt auf der Straße. Fahrzeuge mit fest heben an Kuppen nie ab, nur von einer Rampe
 const DFV={floh:.5,hornisse:.5,taifun:.6,libelle:.6,irrwisch:1,zenit:1,sirene:1,corsairlm:1,kaiserlm:1,ventolm:1,hayate:.95,liberty:.95,kreisel3:.95,ringenr:.95,merlin1:.85,merlin2:.95,viperon:1,vento:1,kreisel:1,oni:1,aether:.9,kaze:.65,typhon:.6,kumo:.6,raijin:.6,lynx:.6,ronin:.5,keil:.5,quadra:.45,hydra:.4,kaido:.4,kurenai:.35,corsair:.3,kaiser:.3,fenice:.3,tenno:.25,hatch:.2,celes:.15,sora:.15,donner:.12,ringen:.12,orkan:.45,kestrel:.2,stiletto:.12,serpente:.06,falke:.06};
 for(const v of VLIST)v.df=DFV[v.id]||0;
-const dfT=v=>v.df>.8?'viel Abtrieb':v.df>.33?'mittlerer Abtrieb':v.df>.08?'wenig Abtrieb':'kein Abtrieb';
+const dfT=v=>v.fest?'klebt auf der Straße':v.df>.8?'viel Abtrieb':v.df>.33?'mittlerer Abtrieb':v.df>.08?'wenig Abtrieb':'kein Abtrieb';
 const AIR={on:false,h:0,y:0,v:0,a:0,t:0,len:0,p:0,bl:0,dr:0,cam:0,rev:0};
 function airReset(){RP.c=null;RP.auf=false;RP.h=RP.v=RP.p=0;AIR.rp=null;AIR.n=0;AIR.on=false;AIR.h=AIR.v=AIR.a=AIR.t=AIR.len=AIR.bl=AIR.dr=AIR.cam=AIR.rev=0;}
 const roadPitch=()=>{const r=P.route;return Math.atan(r.Yp(P.s)/r.J(P.s)*Math.cos(P.yaw-r.yaw(P.s)));};
 function airStep(dt){let g=9.81*Math.max(.55,1+P.vF*P.vF*(V.df*(RALLY()?.3:1)*.00066-(1-V.df*(RALLY()?.3:1))*.00004))*(mode==='map'&&MG.ueb&&!MG.track.gross?1.3:1);const r=P.route,yR0=r.Y(P.s)+P.d*r.bank(P.s),w=P.vs/r.J(P.s),vR0=r.Yp(P.s)*w,aR0=(r.Y(P.s+2)-2*r.Y(P.s)+r.Y(P.s-2))/4*w*w,U=rpU(yR0,vR0,dt),yR=yR0+U.h,vR=vR0+U.v,aR=U.auf?0:aR0;
   if(AIR.on&&AIR.rp)g=clamp(g,11.3,25);
-  if(!AIR.on){AIR.a=clamp(aR,-30,30);if(aR<-g&&Math.abs(P.vF)>18){AIR.on=true;AIR.y=yR;AIR.v=vR;AIR.t=AIR.len=0;AIR.p=roadPitch();}}
+  if(!AIR.on){AIR.a=clamp(aR,-30,30);if(aR<-g&&Math.abs(P.vF)>18&&!V.fest){AIR.on=true;AIR.y=yR;AIR.v=vR;AIR.t=AIR.len=0;AIR.p=roadPitch();}}
   if(AIR.on){AIR.v-=g*dt;AIR.y+=AIR.v*dt;AIR.t+=dt;AIR.len+=Math.abs(P.vF)*dt;AIR.h=AIR.y-yR;if(AIR.h<=0||AIR.h>(AIR.rp?24:mode==='map'&&MG.track.gross?18:6))airLand(clamp(vR-AIR.v,0,9));}
   P.pos.y=yR+AIR.h;}
 function airLand(imp){const t=AIR.t,L=Math.round(AIR.len);AIR.on=false;AIR.h=AIR.a=0;AIR.bl=.45;if(t<.07)return;
@@ -4859,7 +4859,7 @@ function rallyFahrt(dt,inp,vF,vR,vmax,off,bo,air){const T=loseWerte(),F_=RFV,r=P
   const len=car?V.l*.60:1.42,B=car?V.w*.41:0,wf=DT==='F'?.58:DT==='A'?.53:.51,a=len*(1-wf),b=len*wf,Iz=car?F_.iz*(len/2.5):.62,hs=V.kart?F_.hk:car?F_.hs:F_.hm,hx=hs/(len*32),hq=car?hs/(B*32):0;
   // Was der Boden gerade hergibt: Auto, Ölspur, Stoß, neben der Bahn, Nässe
   const q=T.q*(off?T.off:1)*(AB.oil>0?.30:1)*(AB.push>0?.45:1)*(AB.platt>0?.72:1)*bxGrip()*(1-T.nass*WX.wet)*(V.rally||MG.track.rally==='asphalt'?1:.90)*Math.pow(V.lat/41,.3)*(car?1:.95),qh=q*T.hi*F_.hD[V.kart?'K':DT];
-  LOS.lf+=((air?0:clamp(1+.45*AIR.a/9.81,.6,1.3))-LOS.lf)*(1-Math.exp(-(air?60:18)*dt));const lf=air?0:LOS.lf;
+  LOS.lf+=((air?0:clamp(1+.45*AIR.a/9.81,V.fest?.92:.6,1.3))-LOS.lf)*(1-Math.exp(-(air?60:18)*dt));const lf=air?0:LOS.lf;
   // Antrieb, Rückwärtsgang, Motorbremse
   const rueck=brk>.05&&thr<.05&&vF<.6,stoppR=thr>.05&&vF<-.5;let zug=0;
   if(!air){if(stoppR)zug=0;else if(rueck)zug=-5*brk;else if(thr>.05||gasA>.05)zug=gasA*schub(Math.max(0,vF),vmax/V.vmax)*(1+.22*BK.t)*abPow()*(brk>.05?.3:1);else zug=-schlepp()*F_.sl*sat(vF/3);}
@@ -5200,6 +5200,8 @@ function updCam(dt,chill){if(!playing&&mode!=='map'){menuCam(dt);return;}if(SZ.o
     camRoll+=(clamp(yr*.0018,-.035,.035)-camRoll)*(1-Math.exp(-5*dt));fov=60+Math.min(sp/90,1.3)*16+Math.max(0,camZ)*3.5;}
   else if(camMode<2){orbitA=Math.atan2(-fz,-fx);const dist=(V.kart?3.9:camMode===0?(bk?4.6:6.4):(bk?3.4:4.8))+sp*.014*ahead+camZ*ahead,h=V.kart?1.6:camMode===0?(bk?1.9:2.2):(bk?1.5:1.65),ox=-Math.sin(camYaw+oy),oz=-Math.cos(camYaw+oy),dd=dist*Math.cos(op*.8);camera.position.set(P.pos.x-ox*dd,py+h+Math.sin(op*.8)*dist+slH(dist),P.pos.z-oz*dd);look.set(P.pos.x+fx*8*ahead,py+(V.kart?.7:.95)+slL,P.pos.z+fz*8*ahead);fov=58+Math.min(sp/90,1.2)*18;}
   else{const ax=-Math.sin(P.yaw),az=-Math.cos(P.yaw),lx=-Math.sin(P.yaw+oy),lz=-Math.cos(P.yaw+oy),cb=bk?null:CARDEF[veh].cab,hh=bk?1.22:V.kart?.86:cb.fx?1.13:cb.belt+.27,zf=bk?.80:V.kart?.18:cb.fx?-.22:.10-cb.ws;camera.position.set(P.pos.x+ax*zf,py+hh,P.pos.z+az*zf);look.set(P.pos.x+lx*20,py+hh-.12-op*12,P.pos.z+lz*20);fov=68+Math.min(sp/90,1.2)*12;}
+  // Hinter einer Kuppe bleibt die Kamera über der Straße
+  if(!chill&&camMode<2){const r=P.route,yw=r.yaw(P.s),w=(camera.position.x-P.pos.x)*Math.sin(yw)+(camera.position.z-P.pos.z)*Math.cos(yw),H=r.Y(P.s-w/r.J(P.s))+P.d*r.bank(P.s),h=camera.position.y-H;if(h<1)camera.position.y=H+.55+.45*Math.exp((h-1)/.45);}
   const amHelm=bk&&camMode===3&&!chill;let amKopf=false;
   // Motorrad: die Kamera hängt am Helm und übernimmt Ort und Drehung des Kopfes. Der Blick mit dem Stick kommt obendrauf
   if(amHelm){pRoot.updateMatrixWorld(true);cur.eye.getWorldPosition(camera.position);cur.eye.getWorldQuaternion(camera.quaternion);const zk=sat(Math.abs(angDiff(oy,0))/2.2);camera.position.add(look.set(0,.13*zk,.10*zk).applyQuaternion(camera.quaternion));camera.quaternion.multiply(_hq.setFromEuler(_he.set(-(.20-.07*BK.t)*(1-zk)-.02*zk-op*.5,oy,0)));
@@ -5981,7 +5983,7 @@ function btZeig(dt){const an=playing&&RN.on&&(RN.trk?mode==='map':mode!=='map'),
 // ================= Online: Zusammenstöße und Fähigkeiten =================
 // Jeder rechnet nur sein eigenes Auto. Beide Seiten sehen durch die gemeinsame Uhr dieselbe Lage, dazu geht eine Meldung an den anderen, falls er den Rempler verpasst hat.
 let collOn=true;try{collOn=localStorage.getItem('hesirush_coll')!=='0';}catch(e){}
-const mpMass=v=>v.kind==='bike'||v.kart?.3:v.l>4.8?1.15:v.l<4?.82:1;
+const mpMass=v=>v.kind==='bike'||v.kart?v.fest?.5:.3:v.l>4.8?1.15:v.l<4?.82:1;
 // Geist: im Menü, auf dem Rastplatz und kurz nach dem Umsetzen kann niemand gerammt werden
 const mpGhost=()=>!playing||paused||garageOpen||S.over||MP.prot>0||AB.phase>0||(mode!=='map'&&!!inRestArea());
 const AB={eq:['emp','haken'],lv:{emp:1,haken:1},cd:[0,0],cm:[1,1],shield:0,shM:1,emp:0,empM:1,empP:1,empB:4,oil:0,push:0,slow:0,slowA:0,slowBy:'',smoke:0,gasse:0,gasM:1,hook:null,pull:0,msg:{},platt:0,schirm:0,blend:0,phase:0,phM:1,sl:[null,null],it:false};
