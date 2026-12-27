@@ -4467,7 +4467,7 @@ async function motBuild(v,kl){let tS=performance.now();const M=MOT[MOTV[v.id]||'
   for(let c=0;c<2;c++){let x=G(1);sp.connect(x,c);if(!M.ev){const de=oc.createDelay(.05);de.delayTime.value=Math.max(M.D[c]/1000,130/EFS);const lo=Q('lowpass',1500,.5),fb=G(-M.g);x.connect(de);de.connect(lo);lo.connect(fb);fb.connect(x);}
     const a=G(M.ev?1:.76),b=G(M.ev?0:.24);x.connect(a);x.connect(b);a.connect(side[c]);b.connect(side[1-c]);}
   const inG=G(1);sp.connect(inG,2);const iS=G(1);if(!M.ev){const f1=Q('bandpass',M.in[1],1.5),f2=Q('bandpass',M.in[2],1.3),g2=G(.55);inG.connect(f1);f1.connect(iS);inG.connect(f2);f2.connect(g2);g2.connect(iS);for(const s of seg){const t=s.at/EFS;f1.frequency.setValueAtTime(M.in[1]*(s.vt?1.28:1),t);f2.frequency.setValueAtTime(M.in[2]*(s.vt?1.3:1),t);}}else{const f1=Q('bandpass',700,.6);inG.connect(f1);f1.connect(iS);}
-  for(let c=0;c<2;c++){let n=side[c];if(!M.ev)for(const[f,q,d]of M.eq){const e=Q('peaking',f*(c?1.05:.97),q,d);n.connect(e);n=e;}const l1=Q('lowpass',1000,.62),l2=Q('lowpass',2000,.55),hp=Q('highpass',M.ev?60:36,.7);for(const s of seg){const t=s.at/EFS,f=M.ev?2600:M.lp[s.l?0:1]*(s.l?.62+.70*s.rf:.66+.44*s.rf)*(s.vt?1.25:1);l1.frequency.setValueAtTime(f,t);l2.frequency.setValueAtTime(f*2.1,t);}
+  for(let c=0;c<2;c++){let n=side[c];if(!M.ev)for(const[f,q,d]of M.eq){const e=Q('peaking',f*(c?1.05:.97),q,d);n.connect(e);n=e;}const l1=Q('lowpass',1000,.62),l2=Q('lowpass',2000,.55),hp=Q('highpass',M.ev?60:36,.7);for(const s of seg){const t=s.at/EFS,f=M.ev?2600:M.lp[s.l?0:1]*(s.l?.62+.70*s.rf:.66+.44*s.rf)*(s.vt?1.25:1)*(kl?1.8:1);l1.frequency.setValueAtTime(f,t);l2.frequency.setValueAtTime(f*2.1,t);}
     n.connect(l1);iS.connect(l2);l1.connect(l2);l2.connect(hp);hp.connect(mg,0,c);}
   mg.connect(oc.destination);src.start(0);const out=await new Promise((ok,no)=>{oc.oncomplete=e=>ok(e.renderedBuffer);const p=oc.startRendering();if(p&&p.catch)p.catch(no);});
   // Ausschneiden, auf gleiche Lautheit bringen, Spitzen sanft abrunden
@@ -4479,11 +4479,11 @@ async function motBuild(v,kl){let tS=performance.now();const M=MOT[MOTV[v.id]||'
     const k=.20/laut(F[0],F[1],a,s.L)*(s.l?.80+.35*s.rf:.50+.16*s.rf),b=oc.createBuffer(kl?1:2,s.L,EFS);for(let c=0;c<(kl?1:2);c++){const q=b.getChannelData(c),d=F[c],d2=F[1];for(let i=0;i<s.L;i++){const x=(kl?(d[a+i]+d2[a+i])*.5:d[a+i])*k;q[i]=x/Math.sqrt(1+x*x*1.1);}}
     lay.push({r:s.r,l:s.l,b});}
   return{lay,ev:!!M.ev,id:v.id,br:M.br||1,vol:M.vol||1,dr:M.dr||0};}
-const AU=(()=>{let ctx,master,nb,nw,on_,off_,eq,low,eg,conv,wet,hs,want='',cur_=null,NO={},cal=0,lod=0,lastThr=0,popW=0,leis=0,gA=1,knT=0;const A={},st=(p,v,t)=>p.setTargetAtTime(v,ctx.currentTime,t);
+const AU=(()=>{let ctx,master,nb,nw,on_,off_,eq,low,eg,conv,wet,hs,want='',cur_=null,NO={},cal=0,lod=0,lastThr=0,popW=0,leis=0,gA=1,knT=0,out_=null,rau_=null;const A={},st=(p,v,t)=>p.setTargetAtTime(v,ctx.currentTime,t);
   const loud=()=>muted?0:.44;
   const noise=(buf,ty,f,q,to)=>{const s=ctx.createBufferSource();s.buffer=buf;s.loop=true;const b=ctx.createBiquadFilter();b.type=ty;b.frequency.value=f;b.Q.value=q;const g=ctx.createGain();g.gain.value=0;s.connect(b);b.connect(g);g.connect(to||master);s.start(0,Math.random()*buf.duration*.9);return{f:b.frequency,g:g.gain,b,out:g};};
   A.init=()=>{if(ctx)return;try{ctx=new(window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=loud();
-    const sh=ctx.createBiquadFilter();sh.type='highshelf';sh.frequency.value=5200;sh.gain.value=-4;const comp=ctx.createDynamicsCompressor();comp.threshold.value=-16;comp.knee.value=18;comp.ratio.value=3.5;comp.attack.value=.006;comp.release.value=.18;master.connect(sh);sh.connect(comp);comp.connect(ctx.destination);
+    const sh=ctx.createBiquadFilter();sh.type='highshelf';sh.frequency.value=5200;sh.gain.value=-4;const comp=ctx.createDynamicsCompressor();comp.threshold.value=-15;comp.knee.value=16;comp.ratio.value=2.2;comp.attack.value=.006;comp.release.value=.18;const lim=ctx.createDynamicsCompressor();lim.threshold.value=-3.5;lim.knee.value=2;lim.ratio.value=20;lim.attack.value=.0015;lim.release.value=.12;master.connect(sh);sh.connect(comp);comp.connect(lim);lim.connect(ctx.destination);out_=lim;
     nb=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate);const d=nb.getChannelData(0);let b=0;for(let i=0;i<d.length;i++){b=(b+.02*(Math.random()*2-1))/1.02;d[i]=b*3.5;}
     nw=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);const w=nw.getChannelData(0);for(let i=0;i<w.length;i++)w[i]=Math.random()*2-1;
     // Motor: Lastschleifen und Schubschleifen, danach Klangregler für Außen, Innenraum und Helm
@@ -4506,7 +4506,7 @@ const AU=(()=>{let ctx,master,nb,nw,on_,off_,eq,low,eg,conv,wet,hs,want='',cur_=
         for(let k=0;k<n;k++){const q=l[k],g=k===i?Math.pow(Math.cos(x*PI/2),1.4):k===i+1?Math.pow(Math.sin(x*PI/2),1.4):0;if(q.v!==g){q.v=g;st(q.g,g,.022);}st(q.s.playbackRate,clamp(r/q.r*wob,.06,16),.022);}}}
     leis+=((bfRedet()?1:0)-leis)*(1-Math.exp(-9*dt));// Motor tritt zurück, wenn der Beifahrer spricht
     const L=V.ev?1:lod;st(on_.gain,Math.sin(L*PI/2),.03);st(off_.gain,Math.cos(L*PI/2),.03);
-    const lv=V.ev?(.05+.09*o.thr+.05*rf)*Math.min(1,v/3):.17+.17*lod+.05*rf,mf=[1,.42][muteM]||1;st(eg.gain,run?lv*(cur_&&cur_.vol||1)*(1-(cur_&&cur_.dr?.16:.46)*cal)*(ck?.86:1)*mf*(1+.16*TB.p)*(1-.42*leis):0,run?.05:.12);
+    const lv=V.ev?(.05+.09*o.thr+.05*rf)*Math.min(1,v/3):.17+.17*lod+.05*rf,mf=[1,.42][muteM]||1;st(eg.gain,run?lv*(cur_&&cur_.vol||1)*(1-(cur_&&cur_.dr?.16:.46)*cal)*(ck?.86:1)*mf*(1+.16*TB.p)*(1-.42*leis)*(1-.55*FM.weg):0,run?.05:.12);
     st(low.frequency,(cur_&&cur_.br||1)*(ck?bike?1500:980:2500+900*rf)*(1-(cur_&&cur_.dr?.10:.34)*cal)*(.72+.34*lod),.07);st(eq.gain,ck?4:1.5,.2);st(wet.gain,run?o.tun*.55:0,.2);
     // Lader: Rauschen beim Hochziehen, leises Pfeifen darüber
     const T=V.tb,w=T?TB.w:0,sp=T?clamp(TB.dw*1.6,0,1):0,tq=run&&T?(T.komp?.55:1):0;st(NO.tw.f,650+1500*w,.05);st(NO.tw.g,tq*w*w*TB.g*(.020+.085*sp)*(ck?1.25:1)*mf,.05);st(NO.th.f,2100+3300*w,.05);st(NO.th.g,tq*Math.pow(w,1.6)*(.006+.030*sp)*(.35+.65*TB.g)*(1-.6*cal)*mf,.06);
@@ -4557,38 +4557,53 @@ const AU=(()=>{let ctx,master,nb,nw,on_,off_,eq,low,eg,conv,wet,hs,want='',cur_=
   let sir=null;A.siren=v=>{if(!ctx)return;if(!sir){const o=ctx.createOscillator();o.type='sawtooth';const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=1500;const g=ctx.createGain();g.gain.value=0;o.connect(f);f.connect(g);g.connect(master);o.start();sir={o,g};}
     const t=ctx.currentTime;sir.o.frequency.setValueAtTime(((t*1.6)%2)<1?466:622,t);sir.g.gain.setTargetAtTime(Math.min(.09,v*.11),t,.1);};
   A.mute=()=>{if(master)st(master.gain,loud(),.02);};A.resume=()=>{if(ctx&&ctx.state==='suspended')ctx.resume();};
-  A.ctx=()=>ctx;A.bus=()=>master;return A;})();
+  // Dauerrauschen für den Fahrtwind der anderen, hell und dunkel
+  A.rausch=()=>{if(!ctx)return null;if(!rau_)rau_=[nw,nb].map(b=>{const s=ctx.createBufferSource();s.buffer=b;s.loop=true;s.start(0,Math.random()*b.duration*.9);return s;});return rau_;};
+  // Vorbeifahrt: Druckstoß und Luftriss. rel: Tempounterschied in m/s
+  A.vorbei=(v,rel)=>{const k=clamp(rel/83,.4,1.3);burst(.34/k,520*k,48,'lowpass',2.1*v);tone(96*k,31,.30/k,.55*v);burst(.42/k,4600*k,620,'bandpass',1.5*v,0,nw,.6);};
+  A.ctx=()=>ctx;A.bus=()=>master;A.aus=()=>out_;return A;})();
 motGet(veh);// schon beim Laden rechnen, dann ist der Motor mit dem ersten Tastendruck da
 // ================= Motoren der anderen =================
-// Die nächsten Mitspieler und Bots bekommen je eine Stimme mit dem Klang ihres eigenen Motors. Drehzahl und Gang folgen aus dem Tempo, Gas aus der Beschleunigung.
-// Dazu Abstand, Richtung und Doppler: Wer vorbeizieht, kommt hoch an und fällt im Ton. Die Schleifen sind kleiner als die des eigenen Autos und werden nebenher gerechnet
-const FM={V:[],C:new Map(),q:[],baut:false,t:0,W:140};
+// Die nächsten Mitspieler und Bots bekommen je eine Stimme mit dem Klang ihres eigenen Motors. Drehzahl und Gang folgen aus dem Tempo, Gas aus Beschleunigung und Tempo.
+// Dazu Abstand, Richtung und Doppler: Wer vorbeizieht, kommt hoch an und fällt im Ton. Bei großem Tempounterschied schreit der Motor: Er wird übersteuert und heller, dazu etwas Fahrtwind
+// und ein Druckstoß, und der eigene Motor weicht kurz aus (FM.weg). Die Schleifen sind kleiner als die des eigenen Autos und werden nebenher gerechnet
+const FM={V:[],C:new Map(),q:[],baut:false,t:0,W:340,weg:0};
 const fmZahl=()=>TOUCH||gfxQ===0?2:3,fmKey=v=>{const t=MOTV[v.id]||'i4v';return t==='ev'?t:t+'|'+v.rpmMax+'|'+(v.leer||0);};
 const fmRpm=v=>{const hi=v.rpmMax*1.02,lo=v.leer||(v.kind==='bike'?1400:900);return[lo,...[.26,.40,.58,.79,1].map(k=>hi*k).filter(r=>r>lo*1.12)];};
 // Schleifen für eine Motorbauart: einmal rechnen, die letzten zehn behalten
 function fmHol(v){const k=fmKey(v);let e=FM.C.get(k);if(e){FM.C.delete(k);FM.C.set(k,e);return e;}e={k,lay:null,vol:1,br:1,dr:0};FM.C.set(k,e);if(FM.C.size>10){const a=FM.C.keys().next().value;if(!FM.V.some(s=>s.e&&s.e.k===a))FM.C.delete(a);}FM.q.push([e,v]);fmBau();return e;}
 async function fmBau(){if(FM.baut)return;FM.baut=true;while(FM.q.length){const[e,v]=FM.q.shift();try{const m=await motBuild(v,true);e.vol=m.vol;e.br=m.br;e.dr=m.dr;e.lay=m.lay;}catch(x){e.lay=[];}}FM.baut=false;}
-function fmStimme(c){const lp=c.createBiquadFilter(),g=c.createGain(),pan=c.createStereoPanner?c.createStereoPanner():null;lp.type='lowpass';lp.frequency.value=1800;lp.Q.value=.4;g.gain.value=0;lp.connect(g);if(pan){g.connect(pan);pan.connect(AU.bus());}else g.connect(AU.bus());return{lp,g,pan,e:null,L:[],p:null,neu:null,w:0,rpm:1000,gg:1,gt:9,sF:0,a:0,ld:.4,kn:0};}
+const fmKurve=(()=>{const n=1025,a=new Float32Array(n),o=Math.tanh(.22);for(let i=0;i<n;i++)a[i]=Math.tanh(4*(2*i/(n-1)-1)+.22)-o;return a;})();
+function fmStimme(c){const dg=c.createGain(),ws=c.createWaveShaper(),hs=c.createBiquadFilter(),ls=c.createBiquadFilter(),lp=c.createBiquadFilter(),g=c.createGain(),pan=c.createStereoPanner?c.createStereoPanner():null,wb=c.createBiquadFilter(),wg=c.createGain(),wt=c.createBiquadFilter(),wh=c.createGain(),aus=pan||c.createGain();lp.type='lowpass';lp.frequency.value=1800;lp.Q.value=.4;g.gain.value=0;dg.gain.value=.25;ws.curve=fmKurve;ws.oversample='2x';hs.type='highshelf';hs.frequency.value=1250;ls.type='lowshelf';ls.frequency.value=420;lp.connect(dg);dg.connect(ws);ws.connect(hs);hs.connect(ls);ls.connect(g);g.connect(aus);aus.connect(AU.bus());
+  // Fahrtwind und Reifen: ein helles und ein dunkles Rauschen
+  wb.type='bandpass';wb.frequency.value=1400;wb.Q.value=.55;wt.type='lowpass';wt.frequency.value=260;wg.gain.value=wh.gain.value=0;const r=AU.rausch();if(r){r[0].connect(wb);r[1].connect(wt);}wb.connect(wg);wt.connect(wh);wg.connect(aus);wh.connect(aus);
+  return{lp,dg,hs,ls,g,pan,wb,wg,wt,wh,e:null,L:[],p:null,w:0,rpm:1000,gg:1,gt:9,sF:0,a:0,ld:.4,kn:0,rad:0,dv:1e9};}
 function fmAus(s,c){for(const q of s.L){q.g.gain.setTargetAtTime(0,c.currentTime,.03);q.s.stop(c.currentTime+.25);const n=q.g;setTimeout(()=>n.disconnect(),500);}s.L=[];s.e=null;}
 function fmLaden(s,e,c){fmAus(s,c);const t0=c.currentTime+.02;s.e=e;s.L=e.lay.map(q=>{const n=c.createBufferSource(),g=c.createGain();n.buffer=q.b;n.loop=true;g.gain.value=0;n.connect(g);g.connect(s.lp);n.start(t0);return{r:q.r,s:n,g,v:0};});}
 // Gang und Drehzahl aus dem Tempo, wie beim eigenen Getriebe
 function fmGang(s,v,sp,dt){const n=v.gup.length-1,mx=v.rpmMax,id=v.leer||(v.kind==='bike'?1400:900),k=v.vmax/drvCal(v).vt*.992*mx,rp=g=>sp*k/gHi(v,g);s.gt+=dt;if(s.gg>n)s.gg=n;let hoch=false;
-  if(rp(s.gg)>mx*1.12){while(s.gg<n&&rp(s.gg)>mx*.95)s.gg++;}else if(s.gg<n&&rp(s.gg)>mx*(.62+.36*s.ld)&&s.gt>.32){s.gg++;s.gt=0;hoch=true;}else if(s.gg>1&&rp(s.gg)<mx*(.30+.18*s.ld)&&rp(s.gg-1)<mx*.90&&s.gt>.34){s.gg--;s.gt=0;}
+  if(rp(s.gg)>mx*1.12){while(s.gg<n&&rp(s.gg)>mx*.95)s.gg++;}else if(s.gg<n&&rp(s.gg)>mx*(.62+.36*s.ld)&&s.gt>.32){s.gg++;s.gt=0;hoch=true;}else if(s.gg>1&&rp(s.gg)<mx*(.28+.42*s.ld)&&rp(s.gg-1)<mx*.94&&s.gt>.34){s.gg--;s.gt=0;}
   let r=Math.max(id,rp(s.gg));if(s.gg===1)r=Math.max(r,id+(mx*.42-id)*s.ld*sat(sp*.6));s.rpm+=(Math.min(r,mx*1.01)-s.rpm)*(1-Math.exp(-18*dt));return hoch;}
 function fmTick(dt){const c=AU.ctx();if(!c||c.state!=='running')return;const an=playing&&!paused&&!muted&&!UL.rw&&!garageOpen,cx=camera.position.x,cy=camera.position.y,cz=camera.position.z,T=c.currentTime,st=(p,x,t)=>p.setTargetAtTime(x,T,t);
   // Wer ist nah genug? Viermal pro Sekunde
-  if((FM.t-=dt)<=0){FM.t=.25;const K=[];if(an)for(const p of mpAlle()){if(!p.vis||!p.play||!VEHS[p.vid])continue;const d=Math.hypot(p.o.x-cx,p.o.y-cy,p.o.z-cz);if(d<420)fmHol(VEHS[p.vid]);if(d<FM.W)K.push([d-(FM.V.some(s=>s.p===p)?12:0),p]);}K.sort((a,b)=>a[0]-b[0]);const N=fmZahl(),soll=K.slice(0,N).map(q=>q[1]);while(FM.V.length<N&&soll.length>FM.V.length)FM.V.push(fmStimme(c));
-    for(const s of FM.V)if(s.p&&!soll.includes(s.p)){s.p=null;s.w=.12;st(s.g.gain,0,.03);}for(const p of soll)if(!FM.V.some(s=>s.p===p)){const s=FM.V.find(s=>!s.p);if(s){s.p=p;s.w=Math.max(s.w,0);s.sF=Math.abs(p.o.sp);s.a=0;s.ld=.4;s.gg=1;s.gt=9;}}}
-  const rx=camera.matrixWorld.elements[0],rz=camera.matrixWorld.elements[2],lei=[1,.42][muteM]||1,ck=camMode===3?.62:1;
+  if((FM.t-=dt)<=0){FM.t=.25;const K=[];if(an)for(const p of mpAlle()){if(!p.vis||!p.play||!VEHS[p.vid])continue;const d=Math.hypot(p.o.x-cx,p.o.y-cy,p.o.z-cz);if(d<620)fmHol(VEHS[p.vid]);if(d<FM.W)K.push([d-(FM.V.some(s=>s.p===p)?12:0)-Math.min(60,Math.hypot(p.o.vx-P.vx,p.o.vz-P.vz)*.6),p]);}K.sort((a,b)=>a[0]-b[0]);const N=fmZahl(),soll=K.slice(0,N).map(q=>q[1]);while(FM.V.length<N&&soll.length>FM.V.length)FM.V.push(fmStimme(c));
+    for(const s of FM.V)if(s.p&&!soll.includes(s.p)){s.p=null;s.w=.12;st(s.g.gain,0,.03);st(s.wg.gain,0,.04);st(s.wh.gain,0,.04);}for(const p of soll)if(!FM.V.some(s=>s.p===p)){const s=FM.V.find(s=>!s.p);if(s){s.p=p;s.w=Math.max(s.w,0);s.sF=Math.abs(p.o.sp);s.a=0;s.ld=.4;s.gg=1;s.gt=9;s.rad=0;}}}
+  const rx=camera.matrixWorld.elements[0],rz=camera.matrixWorld.elements[2],lei=[1,.5][muteM]||1,ck=camMode===3?.62:1;let weg=0;
   for(const s of FM.V){if(s.w>0){s.w-=dt;continue;}const p=s.p;if(!p){if(s.L.length&&!an)fmAus(s,c);continue;}const v=VEHS[p.vid],o=p.o,e=fmHol(v);if(!e.lay)continue;if(s.e!==e)fmLaden(s,e,c);
     const steht=p.bot?UL.welt||UL.halt:p.fest,sp=Math.abs(o.sp),dx=o.x-cx,dy=o.y+.5-cy,dz=o.z-cz,d=Math.max(1.5,Math.hypot(dx,dy,dz));if(!steht){s.sF+=(sp-s.sF)*(1-Math.exp(-7*dt));s.a=(sp-s.sF)*7;}
-    const lz=p.emp>0?.12:clamp(.36+s.a/7,.08,1);s.ld+=(lz-s.ld)*(1-Math.exp(-(lz>s.ld?9:7)*dt));const hoch=steht?false:fmGang(s,v,s.sF,dt),rf=s.rpm/v.rpmMax;
+    // Bei hohem Tempo steht der Motor auch ohne Beschleunigung unter Volllast
+    const vt=drvCal(v).vt,lz=p.emp>0?.12:clamp(.30+.75*Math.pow(sp/vt,1.8)+s.a/6.5,.08,1);s.ld+=(lz-s.ld)*(1-Math.exp(-(lz>s.ld?9:7)*dt));const hoch=steht?false:fmGang(s,v,s.sF,dt),rf=s.rpm/v.rpmMax;
     // Doppler: Annäherung hebt den Ton, Entfernung senkt ihn
-    const rad=((o.vx-P.vx)*dx+(o.vz-P.vz)*dz)/d,dop=clamp(343/(343+clamp(rad,-90,90)),.79,1.34),nah=1/(1+Math.pow(d/15,1.4))*(1-smooth(sat((d-FM.W*.68)/(FM.W*.32))));
+    const rvx=o.vx-P.vx,rvz=o.vz-P.vz,rel=Math.hypot(rvx,rvz),rad=(rvx*dx+rvz*dz)/d,dop=clamp(343/(343+clamp(rad,-110,110)),.75,1.42),ab=1-smooth(sat((d-FM.W*.66)/(FM.W*.34))),nah=ab/(1+Math.pow(d/28,1.35)),
+      heftig=smooth(sat((rel-26)/46)),kurz=1/(1+Math.pow(d/19,2)),schrei=heftig*(.30+.70/(1+Math.pow(d/60,2)))*smooth(sat((rf-.40)/.38))*s.ld;// heftig: Tempounterschied ab etwa 95 km/h, voll ab 260 · kurz: nur unmittelbar beim Vorbeifahren
     const L=s.L,n=L.length,r=Math.max(s.rpm,300);let i=0;while(i<n-2&&r>L[i+1].r)i++;const x=n<2?0:clamp((Math.log(r)-Math.log(L[i].r))/(Math.log(L[i+1].r)-Math.log(L[i].r)),0,1),rt=r*dop*(1+.003*Math.sin(tClock*4.3+d));
-    for(let k=0;k<n;k++){const q=L[k],g=k===i?Math.cos(x*PI/2):k===i+1?Math.sin(x*PI/2):0;if(Math.abs(q.v-g)>.004||g===0&&q.v){q.v=g;st(q.g.gain,g,.03);}if(g>0)st(q.s.playbackRate,clamp(rt/q.r,.06,16),.03);}
-    const kr=v.ev?.45:1,vol=an&&!steht?(.13+.24*s.ld+.06*rf)*e.vol*nah*lei*kr*(camMode===3?.85:1)*1.1:0;st(s.g.gain,vol,.05);st(s.lp.frequency,Math.min(11000,e.br*(700+1700*s.ld+1300*rf)*ck/(1+d/85)),.07);if(s.pan)st(s.pan.pan,clamp((dx*rx+dz*rz)/d,-1,1)*.85*Math.min(1,d/6),.05);
-    if(e.dr&&vol>.02){if(hoch&&rf>.4)AU.peng(.22*nah*lei);if(s.ld<.16&&rf>.36&&sp>8&&(s.kn-=dt)<=0){s.kn=.04+Math.random()*.15;AU.peng(.13*Math.random()*nah*lei);}}}}
+    for(let k=0;k<n;k++){const q=L[k],g=k===i?Math.cos(x*PI/2):k===i+1?Math.sin(x*PI/2):0;if(Math.abs(q.v-g)>.004||g===0&&q.v){q.v=g;st(q.g.gain,g,.03);}if(g>0)st(q.s.playbackRate,clamp(rt/q.r,.06,16),.02);}
+    const kr=v.ev?.45:1,go=an&&!steht?1:0,vol=go*(.22+.40*s.ld+.12*rf)*e.vol*nah*lei*kr*ck*1.08*(1+(e.dr?3.6:6.4)*heftig*(.35+.65*kurz)+.30*sat((sp-55)/35));st(s.dg.gain,(1+4.2*schrei)/4,.04);st(s.hs.gain,14*schrei/Math.sqrt(e.br),.05);st(s.ls.gain,-7*schrei,.05);st(s.g.gain,vol,.035);st(s.lp.frequency,Math.min(11500,e.br*(900+2300*s.ld+1500*rf)*(1+2.2*schrei)*ck/(1+d/150)),.05);if(s.pan)st(s.pan.pan,clamp((dx*rx+dz*rz)/d,-1,1)*.9*Math.min(1,d/6),.035);
+    const wind=go*Math.pow(Math.min(1.25,sp/83),2.3)*ab/(1+Math.pow(d/15,1.75))*ck*(.55+1.5*heftig)*[1,.7][muteM];st(s.wg.gain,wind*.42,.035);st(s.wh.gain,wind*.75,.04);st(s.wb.frequency,clamp((900+1500*sp/83)*dop*dop,300,5200),.035);
+    // Genau in dem Moment, in dem er auf gleicher Höhe ist: Druckstoß
+    if(go&&s.rad<-14&&rad>=-14&&d<34&&rel>28)AU.vorbei((.15+.55*heftig)*(1-sat((d-6)/28))*(muteM?.6:1)*ck,rel);s.rad=rad;weg=Math.max(weg,Math.min(1,(vol*.9+wind)*(.4+.6*heftig)));
+    if(e.dr&&vol>.03){if(hoch&&rf>.4)AU.peng(.40*nah*lei);if(s.ld<.16&&rf>.36&&sp>8&&(s.kn-=dt)<=0){s.kn=.04+Math.random()*.15;AU.peng(.22*Math.random()*nah*lei);}}}
+  FM.weg+=(weg-FM.weg)*(1-Math.exp(-(weg>FM.weg?16:3.2)*dt));}
 // ================= Kamera =================
 let camZ=0,camYaw=0,fovCur=60,orbitA=0,camRoll=0,camSl=0;// camSl: Steigung in Fahrtrichtung, damit die Kamera bergab nicht im Hang klebt
 const camDyn=new THREE.Vector3(0,2,6);const look=new THREE.Vector3();
