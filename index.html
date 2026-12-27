@@ -3723,6 +3723,8 @@ function latMove(c,t,dt,eng){const ty=c.m.type,tr=ty==='truck',vn=ty==='van',ag=
 function sideCar(act,c,sg){for(const o of act)if(o!==c&&o.route===c.route&&!o.vanish&&(o.d-c.d)*sg>0&&Math.abs(o.d-c.d)<(o.m.W+c.m.W)/2+.5&&Math.abs(o.s-c.s)<(o.m.L+c.m.L)/2+1.2)return o;return null;}
 // Erst blinken, dann fahren
 function plan(c,l,t){if(c.ln===l)return;c.ln=l;c.sgT=t;c.sig=LANES_HW[l].d>LANES_HW[c.lane].d?1:-1;c.sb=0;}
+// Größe jedes Autos, einmal je Bild und unabhängig davon, wer es gerade steuert: Neue wachsen kurz ein, alle anderen haben volle Größe
+function autoGr(dt){for(const c of pool){if(!c.active||c.vanish>0||c.sog)continue;if(c.app>0)c.app=Math.max(0,c.app-dt/.3);const k=c.app>0?Math.max(.05,smooth(1-c.app)):1,g=c.m.g;if(g.scale.x!==k)g.scale.setScalar(k);}}
 function updateTraffic(dt){
   tClock+=dt;const tr=trafficRoutes(),FA=vnFahrer();vnVor(dt,tr);const act=pool.filter(c=>c.active);
   pm4.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(pm4);
@@ -5704,7 +5706,7 @@ function vnUnfall(c,q){const X=q.x;c.crashed=true;c.bulled=!!(q.fl&16);c.crashT=
 // Ein fremdes Auto gehört ab jetzt mir
 function vnMein(c,eilig){const q=c.fern;c.fern=null;VN.rec.delete(q.id);c.id=q.id;c.ep=q.ep+1;VN.mein.set(c.id,c);Object.assign(c,{nts:0,frei:false,aggr:q.ag,cBase:Math.max(4,q.cb),nice:!!(q.fl&64),lcT:2+Math.random()*6,yT:0,yd:0,yS:0,gs:0,nt:0,rq:false,sgT:.5,l0:-1});if(eilig)VN.tS=0;}
 // Fremdes Auto weiterführen, Abweichungen weich ausgleichen
-function vnStep(c,dt){const q=c.fern,ke=Math.exp(-dt/.2);vnVor_(q,ulWelt(),c.route,_va);c.es*=ke;c.ed*=ke;c.s=_va.s+c.es;c.d=_va.d+c.ed;c.speed=q.v;c.ld=q.ld;c.lane=q.lane;c.ln=q.ln;c.sig=q.fl&2?1:q.fl&4?-1:0;c.m.brk.visible=!!(q.fl&1);if(c.app>0){c.app=Math.max(0,c.app-dt/.3);c.m.g.scale.setScalar(Math.max(.05,smooth(1-c.app)));}}
+function vnStep(c,dt){const q=c.fern,ke=Math.exp(-dt/.2);vnVor_(q,ulWelt(),c.route,_va);c.es*=ke;c.ed*=ke;c.s=_va.s+c.es;c.d=_va.d+c.ed;c.speed=q.v;c.ld=q.ld;c.lane=q.lane;c.ln=q.ln;c.sig=q.fl&2?1:q.fl&4?-1:0;c.m.brk.visible=!!(q.fl&1);}
 // Jedes Bild vor dem Verkehr: fremde Autos ein- und ausblenden, übernehmen
 function vnVor(dt,tr){if(!vnKann())return;const T=ulWelt();if(VN.rec.size===0&&VN.FA.length<2)return;const per=(VN.tN-=dt)<=0;if(per){VN.tN=.25;vnDicht();for(const[id,t]of VN.tot)if(T-t>8000)VN.tot.delete(id);}
   for(const q of[...VN.rec.values()]){let c=q.c;const al=T-q.ts;if(al>6000&&!(c&&c.vanish>0)){VN.rec.delete(q.id);if(c)deactivate(c);continue;}
@@ -6590,7 +6592,7 @@ function frame(){
   if(mode==='map'){if(run){mapPlayerStep(dt,inp);mgLage();airStep(dt);}else if(!UL.halt&&!UL.rw)P.pos.y=MAPR.Y(P.s)+AIR.h;if(!paused&&!UL.welt)tClock+=dt;}
   else{if(run)updatePlayer(dt,inp);
   if(!paused){// Mit anderen zusammen läuft der Verkehr nach der echten Zeit, auch wenn ein Bild einmal länger dauert
-    let rt=UL.welt?0:VN.FA.length>1?Math.min(rawDt,.8):dt;while(rt>.0001){updateTraffic(Math.min(rt,.05));rt-=.05;}if(run){collisions(dt);airStep(dt);nearMissCheck();updItems(dt);}else if(playing&&!UL.halt&&!UL.rw){updCoords();P.vs=0;P.pos.y=P.route.Y(P.s)+P.d*P.route.bank(P.s);}}}
+    let rt=UL.welt?0:VN.FA.length>1?Math.min(rawDt,.8):dt;while(rt>.0001){updateTraffic(Math.min(rt,.05));rt-=.05;}autoGr(dtE);if(run){collisions(dt);airStep(dt);nearMissCheck();updItems(dt);}else if(playing&&!UL.halt&&!UL.rw){updCoords();P.vs=0;P.pos.y=P.route.Y(P.s)+P.d*P.route.bank(P.s);}}}
   if(run&&!S.over)ulMerk(dt);
   P.kmh=Math.abs(P.vF)*3.6*(fa?1:0);
   let chill=false;
